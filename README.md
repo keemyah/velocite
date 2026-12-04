@@ -77,7 +77,7 @@ python3.12 -m venv .venv          # Windows : py -3.12 -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt    # versions épinglées (==)
 ./run.sh                           # md5, prepare, train, evaluate, porte de qualité
-pytest                             # 44 tests
+pytest                             # 51 tests
 git status                         # propre : metrics.json n'a pas changé
 ```
 
@@ -240,9 +240,9 @@ Chaque défaut du prototype de départ, sa cause et notre correction.
 | 4 | On peut **entraîner sur des données modifiées** sans le savoir | Aucun contrôle des données brutes | Empreintes md5 dans `data/raw/donnees.md5`, vérifiées par `src/verifier_donnees.py` (étape 1 de `run.sh`, test `test_empreintes_md5_inchangees`) ; `.gitattributes` empêche Git de convertir les fins de ligne des CSV |
 | 5 | **Encodage dupliqué** entre l'entraînement et l'API | `prepare.py` avait sa propre copie des tables météo / jour / événement : une modification d'un seul côté aurait faussé les prédictions sans erreur | Encodage défini une seule fois (`encoder` dans `src/predict.py`), réutilisé par `prepare.py` et l'API |
 | 6 | `"meteo": "neige"` → **erreur 500** | Aucune validation : la valeur arrive jusqu'à l'encodage, qui plante (`KeyError`) | Validation Pydantic (`Literal["soleil","nuageux","pluie"]`) : **422** avec un message clair |
-| 7 | `"heure": 25` → **accepté (200)**, avec une prédiction absurde ; de même pour `velos_dispo` négatif, un champ inconnu ignoré… | Champs typés `int` / `str` sans bornes | `Field(ge=0, le=23)`, `velos_dispo` 0 à 35, `Literal` pour les modalités et pour 0/1, `extra="forbid"` : **422** |
+| 7 | `"heure": 25` → **accepté (200)**, avec une prédiction absurde ; de même pour `velos_dispo` négatif, un champ inconnu ignoré… | Champs typés `int` / `str` sans bornes | `Field(ge=0, le=23)`, `velos_dispo` 0 à 35, `Literal` pour les modalités, `int` strict 0 ou 1 (`true` refusé), `extra="forbid"`, `strict=True` (pas de conversion implicite) : **422** |
 | 8 | On peut **livrer un modèle moins bon** sans s'en rendre compte | `evaluate.py` écrit les métriques, mais rien ne les compare à un seuil | Porte de qualité (`src/verifier_qualite.py`, seuils dans `params.yaml`) : `run.sh` s'arrête, la CI échoue |
 | 9 | On ne sait pas **quelle version** du service répond | `/health` renvoie seulement `{"status": "ok"}` | Fichier `VERSION`, renvoyé par `/health` et `/predict` |
-| 10 | Chaîne **manuelle** et non testée | Trois commandes à lancer dans le bon ordre ; tests de l'API laissés en squelette (`skip`) | `run.sh` (`set -euo pipefail`) ; 44 tests pytest ; CI GitHub Actions à chaque push et pull request |
+| 10 | Chaîne **manuelle** et non testée | Trois commandes à lancer dans le bon ordre ; tests de l'API laissés en squelette (`skip`) | `run.sh` (`set -euo pipefail`) ; 51 tests pytest ; CI GitHub Actions à chaque push et pull request |
 | 11 | L'API **plante si on la lance d'un autre dossier** | Chemins relatifs au dossier courant (`models/model.pkl`, `sys.path.append("src")`) | Chemins calculés depuis l'emplacement de `app/main.py` |
 | 12 | Fichiers **ouverts sans être fermés** | `pickle.load(open(...))`, `json.dump(..., open(...))` | `with open(...)` partout ; `metrics.json` écrit en UTF-8 avec des fins de ligne LF (identique sur toutes les machines) |
