@@ -1,14 +1,14 @@
-# Environnement virtuel
+# Environnement virtuel Python (se recrée avec : python -m venv .venv)
 .venv/
-
-# Artefacts générés par la chaîne (recréés par run.sh)
-models/
-data/processed/
-
-# Python
+# Fichiers compilés par Python et caches des outils
 __pycache__/
-*.pyc
 .pytest_cache/
-
-# Système
+.ruff_cache/
+# Tout ce que l'on peut régénérer avec ./run.sh
+data/processed/
+models/
+# Fichiers d'éditeur et du système
+.vscode/
+.idea/
 .DS_Store
+Thumbs.db
