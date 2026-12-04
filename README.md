@@ -73,7 +73,7 @@ Prérequis : Git, **Python 3.12**, et Docker pour la partie service (sinon : Git
 ```bash
 git clone https://github.com/keemyah/velocite.git
 cd velocite
-python3.12 -m venv .venv
+python3.12 -m venv .venv          # Windows : py -3.12 -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt    # versions épinglées (==)
 ./run.sh                           # md5, prepare, train, evaluate, porte de qualité
