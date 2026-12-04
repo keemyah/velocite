@@ -84,9 +84,9 @@ git status                         # propre : metrics.json n'a pas changé
 Puis le service :
 
 ```bash
-docker compose up -d --build       # construit velocite:1.0.0 (le modèle est entraîné pendant le build)
+docker compose up -d --build       # construit velocite:1.1.0 (le modèle est entraîné pendant le build)
 docker compose ps                  # STATUS : healthy
-curl http://localhost:8000/health  # {"status":"ok","version":"1.0.0"}
+curl http://localhost:8000/health  # {"status":"ok","version":"1.1.0"}
 docker compose down
 ```
 
@@ -105,11 +105,11 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
 
 `./run.sh` écrit `metrics.json`, qui est versionné dans Git :
 
-| Métrique | v1.0.0 |
-|---|---|
-| Accuracy | 0.7807 |
-| F1 | 0.5874 |
-| ROC AUC | 0.8588 |
+| Métrique | v1.0.0 (`max_depth` 8) | v1.1.0 (`max_depth` 5, version actuelle) |
+|---|---|---|
+| Accuracy | 0.7807 | 0.7732 |
+| F1 | 0.5874 | 0.5906 |
+| ROC AUC | 0.8588 | 0.8587 |
 
 Deux exécutions de suite donnent exactement les mêmes métriques :
 
@@ -117,9 +117,9 @@ Deux exécutions de suite donnent exactement les mêmes métriques :
 $ ./run.sh && cp metrics.json /tmp/run1.json && ./run.sh > /dev/null && diff /tmp/run1.json metrics.json && echo IDENTIQUES
 ...
 == 4/5 Évaluation
-{'accuracy': 0.7807, 'f1': 0.5874, 'roc_auc': 0.8588}
+{'accuracy': 0.7732, 'f1': 0.5906, 'roc_auc': 0.8587}
 == 5/5 Porte de qualité (seuils de params.yaml)
-Modèle accepté : roc_auc = 0.8588 >= 0.8, f1 = 0.5874 >= 0.5
+Modèle accepté : roc_auc = 0.8587 >= 0.8, f1 = 0.5906 >= 0.5
 == Chaîne terminée sans erreur
 IDENTIQUES
 $ git status --short
@@ -130,6 +130,59 @@ Cette preuve est aussi automatisée :
 - `tests/test_qualite.py::test_deux_executions_donnent_les_memes_metriques` relance `run.sh` deux
   fois dans un dossier temporaire et compare au `metrics.json` du dépôt ;
 - la CI échoue si `metrics.json` a changé après `./run.sh` (`git diff --exit-code`).
+
+## Deux versions : v1.0.0 et v1.1.0
+
+Chaque version = une étiquette Git (`v1.0.0`, `v1.1.0`), une image Docker (`velocite:1.0.0`,
+`velocite:1.1.0`, aussi publiée sur `ghcr.io/keemyah/velocite`), le fichier `VERSION` (renvoyé
+par `/health`) et une entrée du [`CHANGELOG.md`](CHANGELOG.md).
+
+La v1.1.0 change **un seul réglage** dans `params.yaml` : `train.max_depth` passe de 8 à 5
+(détail des métriques avant / après dans le CHANGELOG).
+
+**La v1.1.0 est-elle meilleure ?** Un peu : ROC AUC identique (0.8587 contre 0.8588), F1 en
+légère hausse (0.5906 contre 0.5874), et surtout elle détecte 44 stations vides sur 54 au lieu de
+42, au prix de 4 fausses alertes de plus (accuracy 0.7732 contre 0.7807).
+**La garderiez-vous en service ?** Oui : pour VéloCité, rater une station vide (des spectateurs
+sans vélo à la sortie d'un concert) coûte plus cher qu'un camion envoyé pour rien. Ses arbres
+moins profonds collent aussi moins aux données d'entraînement (F1 train 0.705 contre 0.808),
+ce qui la rend plus robuste sur de nouvelles semaines. Et si elle déçoit en production, revenir à
+la v1.0.0 prend une commande (ci-dessous).
+
+### Passer d'une version à l'autre (et revenir en arrière)
+
+Les deux images existent en local (construites depuis chaque étiquette :
+`git checkout v1.0.0 && docker compose build`, puis de même pour `v1.1.0`). `compose.yaml`
+choisit l'image avec `VELOCITE_VERSION`, sans rien reconstruire :
+
+```text
+$ docker images velocite
+velocite:1.1.0   b8929acb20be
+velocite:1.0.0   4b26f7bbb936
+
+$ VELOCITE_VERSION=1.1.0 docker compose up -d --no-build --wait
+ Container velocite-api-1  Healthy
+$ docker compose ps --format "table {{.Name}}	{{.Image}}	{{.Status}}"
+NAME             IMAGE            STATUS
+velocite-api-1   velocite:1.1.0   Up 6 seconds (healthy)
+$ curl -s localhost:8000/health
+{"status":"ok","version":"1.1.0"}
+
+$ VELOCITE_VERSION=1.0.0 docker compose up -d --no-build --wait     # retour arrière
+ Container velocite-api-1  Healthy
+$ docker compose ps --format "table {{.Name}}	{{.Image}}	{{.Status}}"
+NAME             IMAGE            STATUS
+velocite-api-1   velocite:1.0.0   Up 6 seconds (healthy)
+$ curl -s localhost:8000/health
+{"status":"ok","version":"1.0.0"}
+```
+
+Même sortie de concert (mardi soir de pluie, 3 vélos) sur les deux versions :
+
+```text
+v1.0.0 : {"risque":0.74,"vide_dans_1h":true,"version":"1.0.0"}
+v1.1.0 : {"risque":0.728,"vide_dans_1h":true,"version":"1.1.0"}
+```
 
 ## API : entrées validées (422 au lieu de 500)
 
@@ -143,12 +196,14 @@ renvoient la version servie, lue dans le fichier `VERSION`.
 ## Docker
 
 ```bash
-docker compose up -d --build      # construit velocite:1.0.0 (le modèle est entraîné par ./run.sh pendant le build)
+docker compose up -d --build      # construit velocite:<VERSION> (le modèle est entraîné par ./run.sh pendant le build)
 docker compose ps                 # STATUS : healthy
 docker compose down
 ```
 
 Le healthcheck de `compose.yaml` appelle `/health` avec Python (`curl` n'est pas dans l'image slim).
+
+Sorties obtenues sur la v1.0.0 :
 
 ```text
 $ docker compose ps
@@ -192,10 +247,10 @@ HTTP 422
 `params.yaml` (section `evaluate`). Si une métrique est en dessous, le script sort avec le code 1 :
 `run.sh` s'arrête, la CI échoue, et un modèle moins bon ne peut pas être livré sans qu'on le voie.
 
-| Métrique | Seuil | Repère « sans modèle » | Modèle actuel | Variation selon le découpage (20 graines) |
+| Métrique | Seuil | Repère « sans modèle » | v1.0.0 → v1.1.0 | Variation selon le découpage (20 graines, v1.0.0) |
 |---|---|---|---|---|
-| ROC AUC | **0.80** | 0.50 (hasard) | 0.8588 | 0.82 à 0.92 |
-| F1 (classe « vide ») | **0.50** | 0.33 (toujours prédire « vide ») | 0.5874 | 0.54 à 0.71 |
+| ROC AUC | **0.80** | 0.50 (hasard) | 0.8588 → 0.8587 | 0.82 à 0.92 |
+| F1 (classe « vide ») | **0.50** | 0.33 (toujours prédire « vide ») | 0.5874 → 0.5906 | 0.54 à 0.71 |
 
 - **Pourquoi ces deux métriques ?** La station est vide dans l'heure dans seulement 20 % des
   relevés : l'accuracy serait trompeuse (prédire « jamais vide » donne déjà 80 %). Le ROC AUC
