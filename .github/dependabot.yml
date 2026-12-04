@@ -1,0 +1,21 @@
+# Bonus : Dependabot vérifie chaque semaine si une dépendance a une nouvelle version
+# (correctif de sécurité notamment) et ouvre une pull request pour la mettre à jour.
+# La CI teste alors la mise à jour : on ne fusionne que si elle est verte.
+version: 2
+updates:
+  # Dépendances Python épinglées (requirements.txt et requirements-dev.txt)
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+
+  # Actions utilisées par les workflows (.github/workflows/*.yml)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"

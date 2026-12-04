@@ -1,0 +1,8 @@
+# Bonus : à chaque « git commit », pre-commit lance ruff sur les fichiers modifiés.
+# Installation (une fois) : pip install -r requirements-dev.txt && pre-commit install
+# Tout vérifier à la main : pre-commit run --all-files
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6            # même version que ruff dans requirements-dev.txt et la CI
+    hooks:
+      - id: ruff-check      # linter (règles de ruff.toml)

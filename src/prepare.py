@@ -5,7 +5,7 @@ import pandas as pd
 import yaml
 from sklearn.model_selection import train_test_split
 
-from predict import encoder   # même encodage que l'API (src/ est le dossier du script)
+from predict import encoder  # même encodage que l'API (src/ est le dossier du script)
 
 with open("params.yaml", encoding="utf-8") as f:
     params = yaml.safe_load(f)["prepare"]
