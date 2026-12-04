@@ -222,6 +222,11 @@ pytest -v
 - `tests/test_predict.py` : encodage des relevés.
 - `tests/test_api.py` : l'API (`/health`, `/predict`, erreurs 422).
 
+Les bornes de température ne sont volontairement pas les mêmes : `test_data.py` vérifie que les
+**données d'entraînement** restent plausibles pour Paris (-20 à 45 °C ; observé : 1,2 à 24,8 °C),
+alors que l'API accepte toute **entrée** physiquement possible (-30 à 50 °C) et ne refuse que les
+valeurs absurdes.
+
 ## Défauts trouvés
 
 Chaque défaut du prototype de départ, sa cause et notre correction.
