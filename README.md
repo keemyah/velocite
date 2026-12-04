@@ -137,3 +137,39 @@ HTTP 422
 - **Publication sur GHCR** : `.github/workflows/publish.yml` construit et publie l'image sur
   `ghcr.io/keemyah/velocite` à chaque étiquette `v*` (onglet « Packages » du dépôt), avec le
   jeton automatique `GITHUB_TOKEN`, sans aucun secret stocké dans le dépôt.
+## Porte de qualité : seuils et justification
+
+`./run.sh` se termine par `src/verifier_qualite.py`, qui compare `metrics.json` aux seuils de
+`params.yaml` (section `evaluate`). Si une métrique est en dessous, le script sort avec le code 1 :
+`run.sh` s'arrête, la CI échoue, et un modèle moins bon ne peut pas être livré sans qu'on le voie.
+
+| Métrique | Seuil | Repère « sans modèle » | Modèle actuel | Variation selon le découpage (20 graines) |
+|---|---|---|---|---|
+| ROC AUC | **0.80** | 0.50 (hasard) | 0.8588 | 0.82 à 0.92 |
+| F1 (classe « vide ») | **0.50** | 0.33 (toujours prédire « vide ») | 0.5874 | 0.54 à 0.71 |
+
+- **Pourquoi ces deux métriques ?** La station est vide dans l'heure dans seulement 20 % des
+  relevés : l'accuracy serait trompeuse (prédire « jamais vide » donne déjà 80 %). Le ROC AUC
+  mesure si le modèle classe bien les heures à risque, ce qui compte pour choisir où envoyer le
+  camion. Le F1 mesure si les alertes au seuil de 0,5 sont utiles : assez de vraies alertes, sans
+  trop de fausses.
+- **Pourquoi ces valeurs ?** Elles sont nettement au-dessus d'un modèle qui ne sert à rien
+  (0,50 et 0,33), et un peu en dessous de la plus mauvaise valeur obtenue en changeant seulement
+  la graine du découpage (0,82 et 0,54). Un modèle sain passe donc toujours, et un modèle cassé
+  ou nettement moins bon est refusé.
+- **Vérifié** : avec `roc_auc_min: 0.99`, `run.sh` affiche « Modèle REFUSÉ » et s'arrête avec le
+  code 1 (test `tests/test_qualite.py::test_run_sh_echoue_si_le_modele_est_sous_le_seuil`).
+
+## Tests
+
+```bash
+./run.sh      # d'abord : l'API et test_qualite.py ont besoin du modèle et de metrics.json
+pytest -v
+```
+
+- `tests/test_data.py` : empreintes md5, colonnes, une ligne par heure, pas de valeur manquante,
+  modalités connues, bornes (heure, vélos, température), cohérence avec la date, événements le soir.
+- `tests/test_qualite.py` : `metrics.json` au-dessus des seuils, la porte refuse un modèle moins bon,
+  `run.sh` échoue sous le seuil, deux exécutions dans un dossier neuf donnent les mêmes métriques.
+- `tests/test_predict.py` : encodage des relevés.
+- `tests/test_api.py` : l'API (`/health`, `/predict`, erreurs 422).
