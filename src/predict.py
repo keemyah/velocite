@@ -1,6 +1,9 @@
-"""Prédit le risque « station vide dans l'heure » pour un fichier CSV de relevés.
+"""Encodage des relevés et prédiction du risque « station vide dans l'heure ».
 
 Usage : python src/predict.py data/raw/releves.csv
+
+L'encodage est défini UNE seule fois ici : prepare.py (entraînement), ce script et
+l'API (app/main.py) l'utilisent tous, ils ne peuvent donc pas diverger.
 """
 import pickle
 import sys
@@ -11,19 +14,29 @@ METEO = {"soleil": 0, "nuageux": 1, "pluie": 2}
 JOURS = {"lundi": 0, "mardi": 1, "mercredi": 2, "jeudi": 3, "vendredi": 4,
          "samedi": 5, "dimanche": 6}
 EVENEMENT = {"aucun": 0, "concert": 1, "spectacle": 2}
+ENCODAGES = {"meteo": METEO, "jour_semaine": JOURS, "evenement_arena": EVENEMENT}
+
+
+def encoder(df):
+    """Remplace les modalités texte par des entiers. Modalité inconnue -> ValueError."""
+    df = df.copy()
+    for colonne, table in ENCODAGES.items():
+        inconnues = set(df[colonne]) - set(table)
+        if inconnues:
+            raise ValueError(f"{colonne} : modalité(s) inconnue(s) {sorted(inconnues)}")
+        df[colonne] = df[colonne].map(table)
+    return df
 
 
 def preparer(df, colonnes_modele):
-    """Encode un DataFrame de relevés comme à l'entraînement."""
-    X = df.drop(columns=["date_heure", "evenement_nom", "vide_dans_1h"], errors="ignore").copy()
-    X["meteo"] = [METEO[m] for m in X["meteo"]]
-    X["jour_semaine"] = [JOURS[j] for j in X["jour_semaine"]]
-    X["evenement_arena"] = [EVENEMENT[e] for e in X["evenement_arena"]]
-    return X[list(colonnes_modele)]
+    """Encode un DataFrame de relevés comme à l'entraînement, colonnes dans l'ordre du modèle."""
+    X = df.drop(columns=["date_heure", "evenement_nom", "vide_dans_1h"], errors="ignore")
+    return encoder(X)[list(colonnes_modele)]
 
 
 def charger_modele(chemin="models/model.pkl"):
-    return pickle.load(open(chemin, "rb"))
+    with open(chemin, "rb") as f:
+        return pickle.load(f)
 
 
 if __name__ == "__main__":
