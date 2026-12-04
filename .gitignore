@@ -1,0 +1,14 @@
+# Environnement virtuel
+.venv/
+
+# Artefacts générés par la chaîne (recréés par run.sh)
+models/
+data/processed/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Système
+.DS_Store
