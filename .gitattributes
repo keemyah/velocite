@@ -4,3 +4,5 @@
 *.md5 -text
 # Scripts shell toujours en LF (sinon « bad interpreter » sous Linux / dans Docker)
 *.sh text eol=lf
+# metrics.json toujours en LF : evaluate.py l'écrit en LF, git status reste propre après ./run.sh
+metrics.json text eol=lf
