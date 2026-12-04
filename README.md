@@ -2,8 +2,11 @@
 
 [![CI](https://github.com/keemyah/velocite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/keemyah/velocite/actions/workflows/ci.yml)
 
-TP maison du cours MLOps (aivancity, PGE3), **en binôme** : [@keemyah](https://github.com/keemyah) et
-[@Harolde04](https://github.com/Harolde04).
+TP maison du cours MLOps (aivancity, PGE3), **en binôme** :
+
+- **Keemyah OMOLONGO** ([@keemyah](https://github.com/keemyah))
+- **Jhesime Harolde KONNON** ([@Harolde04](https://github.com/Harolde04))
+
 Point de départ : le prototype d'un data scientist, qui « marche sur son PC ». Nous en avons
 fait un service **versionné, reproductible, testé, intégré en continu, conteneurisé** et livré
 en **deux versions** (voir [`CHANGELOG.md`](CHANGELOG.md)).
