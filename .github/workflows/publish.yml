@@ -25,7 +25,7 @@ jobs:
 
       - name: Étiquettes de l'image (v1.1.0 -> 1.1.0, 1.1 et latest)
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
