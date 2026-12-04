@@ -2,10 +2,14 @@
 
 [![CI](https://github.com/keemyah/velocite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/keemyah/velocite/actions/workflows/ci.yml)
 
-TP maison du cours MLOps (aivancity, PGE3), **en binôme**. **Version de départ** : le prototype
-d'un data scientist, qui « marche sur son PC ». À vous d'en faire un service
-reproductible, testé, intégré en continu, conteneurisé et livré en **deux versions** (consignes :
-`tp-maison-velocite.html`). À rendre le **dimanche 6 décembre 2026 à 23h59**, sur Blackboard : le **projet en ZIP** + le lien du **dépôt GitHub public**.
+TP maison du cours MLOps (aivancity, PGE3), **en binôme** :
+
+- **Keemyah OMOLONGO** ([@keemyah](https://github.com/keemyah))
+- **Jhesime Harolde KONNON** ([@Harolde04](https://github.com/Harolde04))
+
+Point de départ : le prototype d'un data scientist, qui « marche sur son PC ». Nous en avons
+fait un service **versionné, reproductible, testé, intégré en continu, conteneurisé** et livré
+en **deux versions** (voir [`CHANGELOG.md`](CHANGELOG.md)).
 
 ## Le cas
 
@@ -43,38 +47,52 @@ l'avance un camion de vélos.
 ## Structure
 
 ```
-data/raw/releves.csv       données (cible incluse)
-data/raw/meteo_bercy.csv   vraie météo horaire à Bercy
-params.yaml                paramètres
-src/generer_donnees.py     recrée releves.csv (déjà fait)
-src/prepare.py             encodage + découpage -> data/processed/
-src/train.py               entraînement -> models/model.pkl
-src/evaluate.py            évaluation -> metrics.json
-src/predict.py             prédiction sur un CSV
-app/main.py                API FastAPI (/health, /predict)
-tests/                     tests pytest (test_api.py : squelette à compléter)
+data/raw/releves.csv        données (cible incluse)
+data/raw/meteo_bercy.csv    vraie météo horaire à Bercy
+data/raw/donnees.md5        empreintes md5 des données brutes
+params.yaml                 paramètres : graines, réglages du modèle, seuils de qualité
+run.sh                      chaîne complète (md5 -> prepare -> train -> evaluate -> porte de qualité)
+src/verifier_donnees.py     contrôle des empreintes md5 (hashlib)
+src/prepare.py              encodage + découpage -> data/processed/
+src/train.py                entraînement -> models/model.pkl
+src/evaluate.py             évaluation -> metrics.json
+src/verifier_qualite.py     porte de qualité : refuse un modèle sous les seuils
+src/predict.py              encodage (partagé avec l'API) + prédiction sur un CSV
+src/generer_donnees.py      recrée releves.csv (déjà fait)
+app/main.py                 API FastAPI (/health, /predict), entrées validées
+tests/                      tests pytest : données, qualité, encodage, API
+Dockerfile, compose.yaml    image et service Docker (healthcheck)
+.github/workflows/          CI (ci.yml) et publication de l'image sur GHCR (publish.yml)
+VERSION, CHANGELOG.md       version servie et journal des versions
 ```
 
-## Installation (Python 3.12 conseillé)
+## Tout relancer depuis un poste neuf
+
+Prérequis : Git, **Python 3.12**, et Docker pour la partie service (sinon : GitHub Codespaces).
 
 ```bash
-python -m venv .venv
+git clone https://github.com/keemyah/velocite.git
+cd velocite
+python3.12 -m venv .venv          # Windows : py -3.12 -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt    # versions épinglées (==)
+./run.sh                           # md5, prepare, train, evaluate, porte de qualité
+pytest                             # 44 tests
+git status                         # propre : metrics.json n'a pas changé
 ```
 
-Sur Mac, `md5sum` n'existe pas : `md5 -r fichier` donne la même empreinte.
-
-## Utilisation (toujours depuis la racine du projet)
+Puis le service :
 
 ```bash
-python src/prepare.py
-python src/train.py
-python src/evaluate.py
-python src/predict.py data/raw/releves.csv
-pytest                             # test_api.py : 2 tests « skipped » à compléter
-uvicorn app.main:app --port 8000   # puis http://127.0.0.1:8000/docs
+docker compose up -d --build       # construit velocite:1.0.0 (le modèle est entraîné pendant le build)
+docker compose ps                  # STATUS : healthy
+curl http://localhost:8000/health  # {"status":"ok","version":"1.0.0"}
+docker compose down
 ```
+
+Sans Docker, l'API se lance aussi directement (après `./run.sh`) :
+`uvicorn app.main:app --port 8000`, puis http://127.0.0.1:8000/docs.
+`python src/predict.py data/raw/releves.csv` affiche les 10 heures les plus à risque.
 
 Exemple : sortie de concert, un mardi soir de pluie, 3 vélos restants :
 
@@ -82,6 +100,36 @@ Exemple : sortie de concert, un mardi soir de pluie, 3 vélos restants :
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
   -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"pluie","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}'
 ```
+
+## Métriques obtenues (et preuve qu'elles ne changent plus)
+
+`./run.sh` écrit `metrics.json`, qui est versionné dans Git :
+
+| Métrique | v1.0.0 |
+|---|---|
+| Accuracy | 0.7807 |
+| F1 | 0.5874 |
+| ROC AUC | 0.8588 |
+
+Deux exécutions de suite donnent exactement les mêmes métriques :
+
+```text
+$ ./run.sh && cp metrics.json /tmp/run1.json && ./run.sh > /dev/null && diff /tmp/run1.json metrics.json && echo IDENTIQUES
+...
+== 4/5 Évaluation
+{'accuracy': 0.7807, 'f1': 0.5874, 'roc_auc': 0.8588}
+== 5/5 Porte de qualité (seuils de params.yaml)
+Modèle accepté : roc_auc = 0.8588 >= 0.8, f1 = 0.5874 >= 0.5
+== Chaîne terminée sans erreur
+IDENTIQUES
+$ git status --short
+$
+```
+
+Cette preuve est aussi automatisée :
+- `tests/test_qualite.py::test_deux_executions_donnent_les_memes_metriques` relance `run.sh` deux
+  fois dans un dossier temporaire et compare au `metrics.json` du dépôt ;
+- la CI échoue si `metrics.json` a changé après `./run.sh` (`git diff --exit-code`).
 
 ## API : entrées validées (422 au lieu de 500)
 
@@ -174,3 +222,27 @@ pytest -v
   `run.sh` échoue sous le seuil, deux exécutions dans un dossier neuf donnent les mêmes métriques.
 - `tests/test_predict.py` : encodage des relevés.
 - `tests/test_api.py` : l'API (`/health`, `/predict`, erreurs 422).
+
+Les bornes de température ne sont volontairement pas les mêmes : `test_data.py` vérifie que les
+**données d'entraînement** restent plausibles pour Paris (-20 à 45 °C ; observé : 1,2 à 24,8 °C),
+alors que l'API accepte toute **entrée** physiquement possible (-30 à 50 °C) et ne refuse que les
+valeurs absurdes.
+
+## Défauts trouvés
+
+Chaque défaut du prototype de départ, sa cause et notre correction.
+
+| # | Défaut constaté | Cause | Correction |
+|---|---|---|---|
+| 1 | Deux lancements de `prepare → train → evaluate` donnent des **métriques différentes** | `train_test_split` sans `random_state` : le découpage entraînement / test change à chaque fois. `prepare.seed` existait dans `params.yaml` mais n'était jamais lu | `random_state=params["seed"]` dans `src/prepare.py` |
+| 2 | Même avec le même découpage, le **modèle change** | `RandomForestClassifier` sans `random_state` : les arbres sont tirés au hasard. `train.seed` n'était jamais lu non plus | `random_state=params["seed"]` dans `src/train.py` |
+| 3 | Le projet **ne s'installera pas pareil dans six mois** ou sur une autre machine | `requirements.txt` sans versions : `pip` installe les dernières versions du moment | Versions épinglées avec `==`, testées avec Python 3.12 ; `.python-version` ; image `python:3.12-slim` |
+| 4 | On peut **entraîner sur des données modifiées** sans le savoir | Aucun contrôle des données brutes | Empreintes md5 dans `data/raw/donnees.md5`, vérifiées par `src/verifier_donnees.py` (étape 1 de `run.sh`, test `test_empreintes_md5_inchangees`) ; `.gitattributes` empêche Git de convertir les fins de ligne des CSV |
+| 5 | **Encodage dupliqué** entre l'entraînement et l'API | `prepare.py` avait sa propre copie des tables météo / jour / événement : une modification d'un seul côté aurait faussé les prédictions sans erreur | Encodage défini une seule fois (`encoder` dans `src/predict.py`), réutilisé par `prepare.py` et l'API |
+| 6 | `"meteo": "neige"` → **erreur 500** | Aucune validation : la valeur arrive jusqu'à l'encodage, qui plante (`KeyError`) | Validation Pydantic (`Literal["soleil","nuageux","pluie"]`) : **422** avec un message clair |
+| 7 | `"heure": 25` → **accepté (200)**, avec une prédiction absurde ; de même pour `velos_dispo` négatif, un champ inconnu ignoré… | Champs typés `int` / `str` sans bornes | `Field(ge=0, le=23)`, `velos_dispo` 0 à 35, `Literal` pour les modalités et pour 0/1, `extra="forbid"` : **422** |
+| 8 | On peut **livrer un modèle moins bon** sans s'en rendre compte | `evaluate.py` écrit les métriques, mais rien ne les compare à un seuil | Porte de qualité (`src/verifier_qualite.py`, seuils dans `params.yaml`) : `run.sh` s'arrête, la CI échoue |
+| 9 | On ne sait pas **quelle version** du service répond | `/health` renvoie seulement `{"status": "ok"}` | Fichier `VERSION`, renvoyé par `/health` et `/predict` |
+| 10 | Chaîne **manuelle** et non testée | Trois commandes à lancer dans le bon ordre ; tests de l'API laissés en squelette (`skip`) | `run.sh` (`set -euo pipefail`) ; 44 tests pytest ; CI GitHub Actions à chaque push et pull request |
+| 11 | L'API **plante si on la lance d'un autre dossier** | Chemins relatifs au dossier courant (`models/model.pkl`, `sys.path.append("src")`) | Chemins calculés depuis l'emplacement de `app/main.py` |
+| 12 | Fichiers **ouverts sans être fermés** | `pickle.load(open(...))`, `json.dump(..., open(...))` | `with open(...)` partout ; `metrics.json` écrit en UTF-8 avec des fins de ligne LF (identique sur toutes les machines) |
