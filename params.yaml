@@ -7,3 +7,8 @@ train:
   n_estimators: 200
   max_depth: 8
   seed: 42          # graine de la forêt aléatoire
+
+evaluate:
+  # Porte de qualité : run.sh s'arrête si le modèle est en dessous (justification dans le README)
+  roc_auc_min: 0.80   # hasard = 0.50 ; 20 découpages différents donnent 0.82 à 0.92
+  f1_min: 0.50        # « toujours prédire vide » = 0.33 ; 20 découpages donnent 0.54 à 0.71
