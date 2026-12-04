@@ -45,6 +45,11 @@ def test_predict(api):
     assert corps["vide_dans_1h"] == (corps["risque"] >= 0.5)
 
 
+def test_accepte_une_temperature_entiere(api):
+    # strict=True ne doit pas refuser 9 pour un float : en JSON, 9 est un nombre valide
+    assert api.post("/predict", json=RELEVE | {"temperature": 9}).status_code == 200
+
+
 def test_refuse_une_meteo_inconnue(api):
     reponse = api.post("/predict", json=RELEVE | {"meteo": "neige"})
     assert reponse.status_code == 422           # et non plus 500
@@ -62,6 +67,13 @@ def test_refuse_une_meteo_inconnue(api):
     {"temperature": 80},
     {"heure": "vingt-deux"},
     {"champ_inconnu": 1},
+    # strict=True : pas de conversion implicite des types
+    {"vacances_scolaires": True},
+    {"jour_ferie": False},
+    {"heure": "22"},
+    {"heure": 22.0},
+    {"velos_dispo": "3"},
+    {"temperature": "9.5"},
 ], ids=lambda m: f"{next(iter(m))}={next(iter(m.values()))}")
 def test_refuse_les_releves_invalides(api, modification):
     assert api.post("/predict", json=RELEVE | modification).status_code == 422

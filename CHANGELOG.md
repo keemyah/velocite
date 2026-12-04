@@ -31,8 +31,9 @@ testé, intégré en continu et conteneurisé.
 - `run.sh` : vérification md5 des données, préparation, entraînement, évaluation, porte de qualité.
 - Empreintes md5 des données brutes (`data/raw/donnees.md5`, `src/verifier_donnees.py`).
 - Porte de qualité (`src/verifier_qualite.py`, seuils dans `params.yaml`) : `run.sh` échoue sous les seuils.
-- Tests pytest : données, porte de qualité et reproductibilité, encodage, API (44 tests).
+- Tests pytest : données, porte de qualité et reproductibilité, encodage, API (51 tests).
 - Validation des entrées de l'API (Pydantic) : erreur 422 au lieu de 500 ; version dans `/health` et `/predict`.
+- Types stricts dans l'API (`strict=True`) : `true`, `"22"` ou `22.0` sont refusés (422) au lieu d'être convertis en silence.
 - `Dockerfile` (`python:3.12-slim`, utilisateur non-root), `compose.yaml` avec healthcheck.
 - Intégration continue GitHub Actions (`run.sh`, `pytest`, dépôt propre, service Docker) et badge.
 - Publication de l'image sur GitHub Container Registry à chaque étiquette `v*`.

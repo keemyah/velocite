@@ -23,14 +23,19 @@ model = charger_modele(RACINE / "models" / "model.pkl")
 
 
 class Releve(BaseModel):
-    # extra="forbid" : un champ inconnu (faute de frappe…) est refusé au lieu d'être ignoré
-    model_config = ConfigDict(extra="forbid")
+    # extra="forbid" : un champ inconnu (faute de frappe…) est refusé au lieu d'être ignoré.
+    # strict=True : aucune conversion implicite. Sans lui, Pydantic transforme true en 1,
+    # "22" en 22 ou 22.0 en 22. Les types doivent être exacts (un entier reste accepté
+    # pour temperature : 9 est un float valide en JSON).
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     heure: int = Field(ge=0, le=23)
     jour_semaine: Literal["lundi", "mardi", "mercredi", "jeudi", "vendredi",
                           "samedi", "dimanche"]
-    vacances_scolaires: Literal[0, 1]
-    jour_ferie: Literal[0, 1]
+    # int borné plutôt que Literal[0, 1] : Literal accepte true (True == 1 en Python),
+    # alors qu'un int strict refuse les booléens
+    vacances_scolaires: int = Field(ge=0, le=1)
+    jour_ferie: int = Field(ge=0, le=1)
     meteo: Literal["soleil", "nuageux", "pluie"]
     temperature: float = Field(ge=-30, le=50)
     velos_dispo: int = Field(ge=0, le=35)          # capacité de la station : 35 vélos
