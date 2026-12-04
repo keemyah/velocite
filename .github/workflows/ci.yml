@@ -1,0 +1,56 @@
+# Intégration continue : à chaque push et à chaque pull request, on rejoue toute la chaîne
+# (md5, prepare, train, evaluate) puis les tests. Une étape rouge = on ne fusionne pas.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dépendances (versions épinglées)
+        run: pip install -r requirements.txt
+
+      - name: Chaîne complète (./run.sh)
+        run: ./run.sh
+
+      - name: Tests (pytest)
+        run: pytest -v
+
+      - name: Dépôt propre après ./run.sh (métriques inchangées)
+        run: git diff --exit-code
+
+  docker:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Construire et lancer le service (docker compose)
+        run: docker compose up -d --build --wait --wait-timeout 120
+
+      - name: Vérifier healthy, /health et le refus de "neige" (422)
+        run: |
+          docker compose ps
+          curl -fsS http://localhost:8000/health
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"neige","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}')
+          echo "meteo=neige -> HTTP $code"
+          test "$code" = 422
+
+      - name: Le service ne tourne pas en root
+        run: test "$(docker compose exec -T api whoami)" = velocite
+
+      - name: Arrêter le service
+        if: always()
+        run: docker compose down
