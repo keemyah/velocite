@@ -1,5 +1,7 @@
 # VéloCité : la station de vélos de l'Accor Arena sera-t-elle vide dans l'heure ?
 
+[![CI](https://github.com/keemyah/velocite/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/keemyah/velocite/actions/workflows/ci.yml)
+
 TP maison du cours MLOps (aivancity, PGE3), **en binôme**. **Version de départ** : le prototype
 d'un data scientist, qui « marche sur son PC ». À vous d'en faire un service
 reproductible, testé, intégré en continu, conteneurisé et livré en **deux versions** (consignes :
@@ -80,3 +82,58 @@ Exemple : sortie de concert, un mardi soir de pluie, 3 vélos restants :
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
   -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"pluie","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}'
 ```
+
+## API : entrées validées (422 au lieu de 500)
+
+`app/main.py` valide chaque relevé avec Pydantic **avant** le modèle : modalités autorisées
+(`Literal`), bornes (`heure` 0 à 23, `velos_dispo` 0 à 35, `temperature` -30 à 50 °C,
+`vacances_scolaires` et `jour_ferie` 0 ou 1) et champs inconnus refusés (`extra="forbid"`).
+Une entrée invalide renvoie une **422** qui explique le problème. `/health` et `/predict`
+renvoient la version servie, lue dans le fichier `VERSION`.
+
+## Docker
+
+```bash
+docker compose up -d --build      # construit velocite:1.0.0 (le modèle est entraîné par ./run.sh pendant le build)
+docker compose ps                 # STATUS : healthy
+docker compose down
+```
+
+Le healthcheck de `compose.yaml` appelle `/health` avec Python (`curl` n'est pas dans l'image slim).
+
+```text
+$ docker compose ps
+NAME             IMAGE            COMMAND                  SERVICE   CREATED         STATUS                   PORTS
+velocite-api-1   velocite:1.0.0   "uvicorn app.main:ap…"   api       8 seconds ago   Up 6 seconds (healthy)   0.0.0.0:8000->8000/tcp
+
+$ curl -s http://localhost:8000/health
+{"status":"ok","version":"1.0.0"}
+
+$ curl -s -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
+  -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"pluie","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}'
+{"risque":0.74,"vide_dans_1h":true,"version":"1.0.0"}
+
+$ curl -s -w '\nHTTP %{http_code}\n' -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
+  -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"neige","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}'
+{"detail":[{"type":"literal_error","loc":["body","meteo"],"msg":"Input should be 'soleil', 'nuageux' or 'pluie'","input":"neige","ctx":{"expected":"'soleil', 'nuageux' or 'pluie'"}}]}
+HTTP 422
+```
+
+(`"heure": 25` renvoie aussi une 422.)
+
+## Intégration continue
+
+`.github/workflows/ci.yml` tourne à chaque push et à chaque pull request :
+- **tests** : Python 3.12, `pip install -r requirements.txt`, `./run.sh`, `pytest`, puis
+  `git diff --exit-code` (les métriques de `metrics.json` ne doivent pas avoir changé) ;
+- **docker** : `docker compose up --wait` (healthy), `/health`, `"meteo": "neige"` → 422,
+  et vérification que le service ne tourne pas en root.
+
+## Bonus
+
+- **Image non-root** : le Dockerfile crée l'utilisateur `velocite` (`USER velocite`). Si
+  quelqu'un exploite une faille de l'API, il n'a pas les droits root dans le conteneur.
+  Preuve : `docker compose exec api whoami` → `velocite`.
+- **Publication sur GHCR** : `.github/workflows/publish.yml` construit et publie l'image sur
+  `ghcr.io/keemyah/velocite` à chaque étiquette `v*` (onglet « Packages » du dépôt), avec le
+  jeton automatique `GITHUB_TOKEN`, sans aucun secret stocké dans le dépôt.
