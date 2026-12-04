@@ -60,8 +60,8 @@ def generer(graine=GRAINE):
     # Événement « en cours » autour de l'Arena : de 18 h (arrivées) à 23 h (sorties)
     soiree = (heure >= 18) & (heure <= 23)
     evenement = np.array([ARENA[j][0] if (j in ARENA and s) else "aucun"
-                          for j, s in zip(jour_iso, soiree)])
-    nom = np.array([ARENA[j][1] if (j in ARENA and s) else "" for j, s in zip(jour_iso, soiree)])
+                          for j, s in zip(jour_iso, soiree, strict=True)])
+    nom = np.array([ARENA[j][1] if (j in ARENA and s) else "" for j, s in zip(jour_iso, soiree, strict=True)])
 
     # Vraie météo à Bercy : pluie si au moins 0,2 mm dans l'heure, soleil si ciel dégagé
     reel = pd.read_csv("data/raw/meteo_bercy.csv")
