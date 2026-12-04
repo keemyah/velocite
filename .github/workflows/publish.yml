@@ -1,0 +1,40 @@
+# Bonus : à chaque étiquette v* (v1.0.0, v1.1.0…), construit l'image et la publie sur
+# GitHub Container Registry (onglet « Packages » du dépôt).
+# Authentification : le jeton automatique GITHUB_TOKEN, jamais un jeton stocké dans le dépôt.
+name: Publication GHCR
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Étiquettes de l'image (v1.1.0 -> 1.1.0, 1.1 et latest)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -1,0 +1,17 @@
+# Lancer : docker compose up -d --build     puis : docker compose ps  (STATUS « healthy »)
+# Changer de version sans reconstruire (images velocite:1.0.0 et velocite:1.1.0) :
+#   VELOCITE_VERSION=1.0.0 docker compose up -d --no-build
+services:
+  api:
+    build: .
+    image: velocite:${VELOCITE_VERSION:-1.0.0}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      # curl n'est pas dans l'image slim : on interroge /health avec Python
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

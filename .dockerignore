@@ -1,0 +1,13 @@
+# Rien de ce qui se régénère ou ne sert pas au service n'entre dans l'image
+.venv/
+models/
+data/processed/
+.git/
+.github/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.vscode/
+.idea/
+*.md
+!README.md
