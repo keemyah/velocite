@@ -88,7 +88,8 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
 `app/main.py` valide chaque relevé avec Pydantic **avant** le modèle : modalités autorisées
 (`Literal`), bornes (`heure` 0 à 23, `velos_dispo` 0 à 35, `temperature` -30 à 50 °C,
 `vacances_scolaires` et `jour_ferie` 0 ou 1) et champs inconnus refusés (`extra="forbid"`).
-Une entrée invalide renvoie une **422** qui explique le problème. `/health` et `/predict`
+Les types doivent être exacts (`strict=True`) : `true`, `"22"` ou `22.0` ne sont plus convertis
+en silence en `1` ou `22`, ils sont refusés. Une entrée invalide renvoie une **422** qui explique le problème. `/health` et `/predict`
 renvoient la version servie, lue dans le fichier `VERSION`.
 
 ## Docker
