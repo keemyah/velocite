@@ -1,0 +1,4 @@
+# Outils de développement (bonus) : en plus des dépendances du projet
+-r requirements.txt
+ruff==0.17.6
+pre-commit==4.7.0

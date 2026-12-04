@@ -1,0 +1,8 @@
+# Configuration de ruff (linter), utilisée par pre-commit, la CI et en local : ruff check .
+line-length = 110          # le code du projet dépasse parfois 100 caractères (commentaires)
+target-version = "py312"
+
+[lint]
+# E/W : style PEP 8 ; F : erreurs (imports inutilisés, variables non définies…) ;
+# I : ordre des imports ; B : pièges courants (bugbear) ; UP : syntaxe Python 3.12
+select = ["E", "W", "F", "I", "B", "UP"]

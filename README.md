@@ -64,6 +64,9 @@ tests/                      tests pytest : données, qualité, encodage, API
 Dockerfile, compose.yaml    image et service Docker (healthcheck)
 .github/workflows/          CI (ci.yml) et publication de l'image sur GHCR (publish.yml)
 VERSION, CHANGELOG.md       version servie et journal des versions
+requirements-dev.txt        outils de développement (ruff, pre-commit), en plus de requirements.txt
+ruff.toml, .pre-commit-config.yaml   linter et hook git (bonus)
+.github/dependabot.yml      mises à jour automatiques des dépendances (bonus)
 ```
 
 ## Tout relancer depuis un poste neuf
@@ -241,6 +244,17 @@ HTTP 422
 - **Publication sur GHCR** : `.github/workflows/publish.yml` construit et publie l'image sur
   `ghcr.io/keemyah/velocite` à chaque étiquette `v*` (onglet « Packages » du dépôt), avec le
   jeton automatique `GITHUB_TOKEN`, sans aucun secret stocké dans le dépôt.
+- **ruff + pre-commit** : `ruff` (linter, règles dans `ruff.toml`) repère les erreurs et le code
+  mal écrit (import inutile, variable non définie, imports mal triés…). `pre-commit` le lance à
+  chaque `git commit` et **refuse le commit** s'il trouve une erreur ; le job **Lint** de la CI
+  fait la même vérification, pour le cas où le hook n'est pas installé. Installation (une fois) :
+  `pip install -r requirements-dev.txt && pre-commit install` ; tout vérifier :
+  `pre-commit run --all-files`.
+- **Dependabot** : `.github/dependabot.yml` vérifie chaque semaine `requirements.txt` et les
+  actions des workflows, et ouvre une pull request quand une nouvelle version sort (correctif de
+  sécurité…). Nos versions restent épinglées : la mise à jour est explicite, et la CI la teste
+  avant qu'on la fusionne.
+
 ## Porte de qualité : seuils et justification
 
 `./run.sh` se termine par `src/verifier_qualite.py`, qui compare `metrics.json` aux seuils de
